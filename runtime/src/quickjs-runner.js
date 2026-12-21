@@ -23,7 +23,10 @@ function getEngine() {
 
 function unwrap(context, result) {
   if (result.error) {
-    const message = String(context.dump(result.error) ?? "QuickJS execution failed.");
+    const dumped = context.dump(result.error);
+    const message = typeof dumped === "string"
+      ? dumped
+      : (dumped?.message || JSON.stringify(dumped) || "QuickJS execution failed.");
     result.error.dispose();
     throw new Error(message);
   }
@@ -124,20 +127,23 @@ export async function executeProvider({
     evaluate(context, source);
 
     const callCode = `
-      (async () => {
+      (() => {
         const fn = module && module.exports && module.exports.getStreams;
         if (typeof fn !== "function") throw new Error("Provider must export getStreams().");
         const media = __ESTELA_REQUEST__.media;
-        return await fn(media.tmdbId, media.mediaType, media.season, media.episode);
+        return fn(media.tmdbId, media.mediaType, media.season, media.episode);
       })()
     `;
-    const promiseHandle = unwrap(context, context.evalCode(callCode));
-    const settled = await context.resolvePromise(promiseHandle);
-    promiseHandle.dispose();
-
-    const outputHandle = unwrap(context, settled);
-    const rawOutput = context.dump(outputHandle);
-    outputHandle.dispose();
+    const invocationHandle = unwrap(context, context.evalCode(callCode));
+    let rawOutput;
+    try {
+      const settled = await context.resolvePromise(invocationHandle);
+      const outputHandle = unwrap(context, settled);
+      rawOutput = context.dump(outputHandle);
+      outputHandle.dispose();
+    } finally {
+      invocationHandle.dispose();
+    }
 
     const streams = validateStreams(rawOutput, config.maxStreams);
     return {
