@@ -14,7 +14,8 @@
     "build:cloudflare": "npm run prepare:cloudflare-wasm && wrangler deploy --dry-run --config adapters/cloudflare/wrangler.toml",
     "dev:cloudflare": "npm run prepare:cloudflare-wasm && wrangler dev --config adapters/cloudflare/wrangler.toml",
     "test:cloudflare": "npm run prepare:cloudflare-wasm && node ./scripts/cloudflare-smoke-test.js",
-    "test:cloud-run": "node ./scripts/cloud-run-smoke-test.js"
+    "test:cloud-run": "node ./scripts/cloud-run-smoke-test.js",
+    "package:lambda": "node ./scripts/package-lambda.mjs"
   },
   "dependencies": {
     "quickjs-emscripten": "0.32.0",
