@@ -1,0 +1,16 @@
+{
+  "name": "estela-nuvio-runtime-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "benchmark": "node ./scripts/benchmark.js"
+  },
+  "dependencies": {
+    "quickjs-emscripten": "0.32.0"
+  }
+}
