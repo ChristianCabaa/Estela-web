@@ -1,0 +1,46 @@
+name: Nuvio Runtime Lab
+
+on:
+  push:
+    branches:
+      - feature/nuvio-worker-runtime
+    paths:
+      - "runtime/**"
+      - ".github/workflows/nuvio-runtime.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "runtime/**"
+      - ".github/workflows/nuvio-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: runtime/package.json
+
+      - name: Install runtime dependencies
+        working-directory: runtime
+        run: npm install --no-audit --no-fund
+
+      - name: Run runtime tests
+        working-directory: runtime
+        run: npm test
+
+      - name: Run local baseline benchmark
+        working-directory: runtime
+        run: npm run benchmark
