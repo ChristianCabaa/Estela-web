@@ -94,10 +94,7 @@ test("validates stream output and strips sensitive headers", () => {
     }
   }]);
   assert.deepEqual(streams[0].headers, { "user-agent": "EstelaTest/1.0" });
-  assert.throws(
-    () => validateStreams([{ url: "http://cdn.estela.example/video.mp4" }]),
-    /HTTPS\/public-host policy/
-  );
+  assert.deepEqual(validateStreams([{ url: "http://cdn.estela.example/video.mp4" }]), []);
 });
 
 test("blocks redirects outside the configured allowlist", async () => {
