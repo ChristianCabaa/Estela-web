@@ -43,7 +43,8 @@ export async function executeProvider({
   request,
   allowedHosts = [],
   fetchImpl,
-  limits = {}
+  limits = {},
+  quickJSModule
 }) {
   const normalizedRequest = validateExecutionRequest(request);
   if (typeof source !== "string" || source.length === 0) {
@@ -56,7 +57,7 @@ export async function executeProvider({
     throw new RuntimeContractError("Provider source exceeds the source size limit.", "SOURCE_LIMIT");
   }
 
-  const QuickJS = await getEngine();
+  const QuickJS = quickJSModule || await getEngine();
   const runtime = QuickJS.newRuntime();
   const deadline = Date.now() + config.timeoutMs;
   const abortController = new AbortController();
