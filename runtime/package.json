@@ -4,11 +4,12 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "benchmark": "node ./scripts/benchmark.js"
+    "benchmark": "node ./scripts/benchmark.js",
+    "start:cloud-run": "node ./adapters/cloud-run/server.js"
   },
   "dependencies": {
     "quickjs-emscripten": "0.32.0"
