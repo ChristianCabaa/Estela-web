@@ -18,7 +18,8 @@ const lambdaPackageJson = {
   type: "module",
   engines: { node: ">=24" },
   dependencies: {
-    "quickjs-emscripten": packageJson.dependencies["quickjs-emscripten"]
+    "quickjs-emscripten": packageJson.dependencies["quickjs-emscripten"],
+    "@jitl/quickjs-wasmfile-release-sync": packageJson.dependencies["@jitl/quickjs-wasmfile-release-sync"]
   }
 };
 
@@ -58,7 +59,8 @@ const expected = [
   "src/api.js",
   "src/quickjs-runner.js",
   "fixtures/test-provider.js",
-  "node_modules/quickjs-emscripten"
+  "node_modules/quickjs-emscripten",
+  "node_modules/@jitl/quickjs-wasmfile-release-sync"
 ];
 for (const item of expected) {
   if (!listing.stdout.includes(item)) throw new Error(`Lambda package is missing ${item}.`);
