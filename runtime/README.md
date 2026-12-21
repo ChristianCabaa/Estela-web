@@ -15,7 +15,8 @@ This is the first portable runtime experiment for the Nuvio integration. It is i
 - A server-controlled provider registry (fixture only).
 - A shared HTTP API with `GET /health` and authenticated `POST /v1/execute`.
 - Initial Node adapters for Google Cloud Run (container server) and AWS Lambda (API Gateway HTTP API v2 handler).
-- Cloudflare-specific adapter requirements documented separately; WASM bundling still needs a Worker-environment test.
+- Cloudflare fixture-only Worker adapter with separately imported QuickJS release WASM and a dry-run build command.
+- The Cloudflare adapter is test-only: `GET /health` and authenticated `POST /v1/test-execute`; its network response is mocked and it runs only the fixture provider.
 
 ## Run locally
 
@@ -27,6 +28,7 @@ npm install
 npm test
 npm run benchmark
 npm run start:cloud-run
+npm run build:cloudflare
 ```
 
 The local server listens on port 8080 by default. Set `ESTELA_ROUTER_TOKEN` before calling `POST /v1/execute`; the endpoint intentionally fails closed without this server-side token. Set `ESTELA_ALLOWED_ORIGIN` only when a browser origin is explicitly approved.
@@ -45,9 +47,10 @@ The current allowlist checks exact hostnames and revalidates every redirect. Pro
 
 - This is a laboratory/reference host, not a deployed service.
 - Cloud Run and Lambda HTTP adapters exist, but neither has been deployed or tested in its provider environment.
-- Cloudflare WASM loading is documented but its Worker adapter has not been implemented or tested.
+- The Cloudflare fixture Worker adapter is implemented, but must still pass its Wrangler dry-run build and Worker runtime tests.
 - There is no production provider registry or repository-source integrity pipeline yet.
 - The fixture uses a mocked network response; no real provider host is contacted.
+- Cloudflare uses a separate Worker entrypoint and a test-only route; it is not production-connected.
 - No Nuvio production scraper is executed.
 - No service is provisioned, and no billing is enabled.
 - The API has no distributed rate limiter yet. A production edge gateway must enforce quotas and abuse protection before exposing execution publicly. The static GitHub Pages client must never contain the router token.
@@ -55,8 +58,8 @@ The current allowlist checks exact hostnames and revalidates every redirect. Pro
 ## Next acceptance gates
 
 1. Run tests and benchmark in CI.
-2. Add Cloudflare-specific WASM bundling/initialization and verify it in the Workers test environment.
-3. Package the same runtime contract into a Cloud Run container.
-4. Package the Node.js adapter for AWS Lambda.
+2. Build the Cloudflare Worker with Wrangler dry-run; then exercise the fixture using the local Workers runtime.
+3. Verify the Cloud Run container and Lambda handler locally against the same test suite.
+4. Add Cloudflare-specific WASM runtime tests in the Workers test environment.
 5. Run identical compatibility and security suites on all three platforms.
 6. Only after passing these gates, test one real provider against its explicitly reviewed host list.
