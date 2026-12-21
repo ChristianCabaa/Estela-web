@@ -1,4 +1,4 @@
 name = "estela-nuvio-runtime-lab"
-main = "adapters/cloudflare/worker.js"
+main = "worker.js"
 compatibility_date = "2026-12-21"
 workers_dev = true
