@@ -136,20 +136,30 @@ export function validateStreams(streams, maxStreams = MAX_STREAMS) {
     throw new RuntimeContractError("Provider returned too many streams.", "OUTPUT_LIMIT");
   }
 
-  const result = streams.map((stream, index) => {
-    if (!stream || typeof stream !== "object" || Array.isArray(stream)) {
-      throw new RuntimeContractError(`Invalid stream at index ${index}.`, "INVALID_OUTPUT");
+  const result = [];
+  for (let index = 0; index < streams.length; index += 1) {
+    const stream = streams[index];
+    try {
+      if (!stream || typeof stream !== "object" || Array.isArray(stream)) {
+        throw new RuntimeContractError(`Invalid stream at index ${index}.`, "INVALID_OUTPUT");
+      }
+      const normalized = {
+        url: assertSafeHttpsUrl(stream.url, `streams[${index}].url`),
+        ...(cleanText(stream.name, "stream.name") ? { name: cleanText(stream.name, "stream.name") } : {}),
+        ...(cleanText(stream.title, "stream.title") ? { title: cleanText(stream.title, "stream.title") } : {}),
+        ...(cleanText(stream.description, "stream.description") ? { description: cleanText(stream.description, "stream.description") } : {}),
+        ...(cleanText(stream.quality, "stream.quality") ? { quality: cleanText(stream.quality, "stream.quality") } : {}),
+        ...(cleanHeaders(stream.headers) ? { headers: cleanHeaders(stream.headers) } : {}),
+        subtitles: cleanSubtitles(stream.subtitles)
+      };
+      result.push(normalized);
+    } catch (error) {
+      // Reject an unsafe/malformed individual source without discarding other
+      // independently valid HTTPS sources returned by the same provider.
+      if (error instanceof RuntimeContractError && error.code === "INVALID_OUTPUT") continue;
+      throw error;
     }
-    return {
-      url: assertSafeHttpsUrl(stream.url, `streams[${index}].url`),
-      ...(cleanText(stream.name, "stream.name") ? { name: cleanText(stream.name, "stream.name") } : {}),
-      ...(cleanText(stream.title, "stream.title") ? { title: cleanText(stream.title, "stream.title") } : {}),
-      ...(cleanText(stream.description, "stream.description") ? { description: cleanText(stream.description, "stream.description") } : {}),
-      ...(cleanText(stream.quality, "stream.quality") ? { quality: cleanText(stream.quality, "stream.quality") } : {}),
-      ...(cleanHeaders(stream.headers) ? { headers: cleanHeaders(stream.headers) } : {}),
-      subtitles: cleanSubtitles(stream.subtitles)
-    };
-  });
+  }
 
   const bytes = new TextEncoder().encode(JSON.stringify(result)).byteLength;
   if (bytes > 256_000) {
