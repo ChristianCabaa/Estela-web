@@ -161,7 +161,7 @@ The runtime lab is now implemented in `runtime/` on this feature branch. This ch
 - Initial Cloud Run Node HTTP adapter and AWS Lambda API Gateway HTTP API v2 handler.
 - Cloudflare Worker fixture adapter using its separately imported QuickJS release WASM module.
 - Ordered engine router with per-engine circuit breakers and a conservative failover rule.
-- GitHub Actions workflow for unit tests, local benchmark, Cloudflare dry-run build, local `workerd` smoke test, and Cloud Run local HTTP smoke test.
+- GitHub Actions workflow for unit tests, local benchmark, Cloudflare dry-run build, local `workerd` smoke test, Cloud Run local HTTP smoke test, Docker image build, and AWS Lambda ZIP packaging.
 
 ### Failover semantics
 
@@ -173,15 +173,17 @@ Current circuit-breaker state is process-local and suitable only for the lab/sin
 
 ### Latest verified local CI result
 
-Workflow run: https://github.com/ChristianCabaa/Estela-web/actions/runs/50808357995
+Workflow run: https://github.com/ChristianCabaa/Estela-web/actions/runs/50810045919
 
-- 22 automated tests passed, 0 failed.
-- QuickJS fixture benchmark succeeded in Node.js CI at 26.68 ms and returned one synthetic stream. This is a local CI baseline, not a measurement of any cloud provider.
-- Cloudflare Worker bundle dry-run succeeded (607.50 KiB upload size, 255.07 KiB gzip in that run); no deployment occurred.
+- 28 automated tests passed, 0 failed.
+- QuickJS fixture benchmark succeeded in Node.js CI at 30.50 ms and returned one synthetic stream. This is a local CI baseline, not a measurement of any cloud provider.
+- The QuickJS runner now handles both synchronous guest code and async functions that resolve without a network call, enforces a wall-clock timeout for unresolved promises, and streams/cancels oversized network responses.
+- Router tests cover primary selection, explicit pre-execution quota failover, all-engine unavailability/circuit-open behavior, and suppression of retries for provider errors or unknown execution outcomes.
+- Cloudflare Worker bundle dry-run succeeded (609.40 KiB upload size, 255.42 KiB gzip in that run); no deployment occurred.
 - Cloudflare `workerd` local smoke test returned HTTP 200 and one synthetic stream.
-- Cloud Run Node HTTP adapter local smoke test returned HTTP 200 and one synthetic stream.
-- AWS Lambda handler tests passed against API Gateway v2-shaped events and a mocked network response.
-- No real Nuvio provider source was executed and no external streaming service was contacted.
+- Cloud Run Node HTTP adapter local smoke test returned HTTP 200 and one synthetic stream; its Docker image built successfully in CI.
+- AWS Lambda handler tests passed against API Gateway v2-shaped events and a mocked network response; the deployment ZIP was packaged successfully (2,929,275 bytes).
+- All adapter executions used a harmless fixture and mocked network data. No real Nuvio provider source was executed and no external streaming service was contacted.
 
 ### Provider compatibility review — Nuvio Latam+ / Max
 
@@ -205,9 +207,9 @@ Until those points are approved, Max remains a static compatibility-review targe
 
 ### Next acceptance gates
 
-1. Finish the router/API tests after the most recent safety and output-normalization changes.
-2. Verify the Cloud Run container image build; verify Lambda packaging independently of a deployed AWS account.
-3. Add provider-source integrity/version pinning and a reviewed host registry.
-4. Test the router end-to-end with simulated pre-execution quota responses and all-engine unavailability.
-5. Only after authorization and host review, test a real provider with a mocked/stubbed network before a separately approved live test.
-6. Integrate a server-side router endpoint into Estela without ever embedding engine tokens in the GitHub Pages client.
+1. Add provider-source integrity/version pinning and a reviewed, server-controlled host registry.
+2. Define the public-client-to-router authentication and abuse-control model without embedding engine tokens in the GitHub Pages client.
+3. Test router operation with a durable/shared circuit-breaker state or a single authoritative router before multi-instance production use.
+4. Add provider-specific compatibility tests for the actual Nuvio APIs, starting with a mock network and no external calls.
+5. Review authorization and host requirements for a real provider before any separately approved live test.
+6. Integrate the server-side router into Estela and perform Stremio, iOS Safari, playback, and subtitle regression tests.
