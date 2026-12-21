@@ -7,9 +7,9 @@ Estela es una aplicación web en español para descubrir contenido, consultar fi
 Estela está diseñada para trabajar con dos ecosistemas:
 
 - **Addons Stremio:** integración con el protocolo Stremio para catálogos, metadatos, streams y subtítulos.
-- **Scrapers Nuvio:** integración en desarrollo para leer repositorios de proveedores Nuvio, administrar scrapers individuales y normalizar sus resultados junto con las fuentes de Stremio.
+- **Scrapers Nuvio:** integración inicial para leer manifiestos de repositorios Nuvio y administrar proveedores. La ejecución aislada de scrapers y la incorporación de sus streams al reproductor siguen pendientes.
 
-La integración Nuvio está en desarrollo y todavía no debe considerarse disponible en la versión publicada. El objetivo inicial contempla Nuvio Latam+, Nuvio K-dramas Latino y Nuvio Repack Latam. No se fija una lista de addons o proveedores en este README: las fuentes se gestionarán desde la aplicación.
+La primera fase incorpora el administrador de repositorios y proveedores Nuvio. Todavía no ejecuta scrapers ni incorpora sus streams al reproductor; esa parte requiere un runtime aislado. El objetivo inicial contempla Nuvio Latam+, Nuvio K-dramas Latino y Nuvio Repack Latam. No se fija una lista de addons o proveedores en este README: las fuentes se gestionarán desde la aplicación.
 
 ## Publicación con GitHub Pages
 
