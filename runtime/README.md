@@ -67,10 +67,9 @@ The current allowlist checks exact hostnames and revalidates every redirect. Pro
 
 ## Next acceptance gates
 
-1. Run tests and benchmark in CI.
-2. Build the Cloudflare Worker with Wrangler dry-run; then exercise the fixture using the local Workers runtime.
-3. Verify the Cloud Run container and Lambda handler locally against the same test suite.
-4. Exercise the router with simulated quota/rate-limit signals and verify that unknown outcomes are never replayed.
-5. Add provider-specific compatibility tests once the runtime adapters meet the platform acceptance gates.
-5. Run identical compatibility and security suites on all three platforms.
-6. Only after passing these gates, test one real provider against its explicitly reviewed host list.
+1. Pin provider source versions and maintain a reviewed, server-side hostname registry.
+2. Complete end-to-end router tests for pre-execution quota responses and all-engine unavailability.
+3. Validate the Cloud Run image and Lambda ZIP in their platform-compatible packaging formats.
+4. Define the public-client-to-router authentication and abuse-control model without embedding service tokens in Estela.
+5. Add provider-specific compatibility suites on all three platforms.
+6. Only after authorization and hostname review, test a real provider against an explicitly approved host list.
