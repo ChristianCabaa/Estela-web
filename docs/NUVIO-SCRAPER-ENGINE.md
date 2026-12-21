@@ -12,6 +12,18 @@ Extend Estela without breaking its existing Stremio addon support. Estela should
 
 These are not interchangeable protocols. A Nuvio plugin repository URL must not be treated as a Stremio addon manifest.
 
+## First Nuvio repository to support
+
+- Name: **Nuvio Repack Latam**
+- Manifest: `https://raw.githubusercontent.com/pirs02/Nuvio-Repack-Latam/main/manifest.json`
+- Upstream repository: `https://github.com/pirs02/Nuvio-Repack-Latam`
+- Manifest version inspected: `0.3.0`
+- Declares 82 providers, including Spanish-language providers for movies, series, anime and Asian dramas.
+- Provider metadata includes IDs, supported media types, source filenames, enabled state, language and author.
+- The repository README states that some adult-content providers are enabled by default. Estela's future provider manager should make provider-level enable/disable controls explicit and should default to a conservative selection rather than blindly enabling every provider.
+
+This is a Nuvio plugin repository, **not** a Stremio addon. Do not add this URL to the current Stremio Addons list or attempt to call it using `/catalog`, `/meta`, or `/stream` HTTP routes.
+
 ## Proposed architecture
 
 - **Repository adapter:** fetch and validate a Nuvio plugin repository manifest; resolve provider script URLs relative to the manifest; preserve provider metadata (id, name, language, supported types, filename, settings).
