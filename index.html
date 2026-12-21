@@ -190,11 +190,15 @@ const NUVIO_DEFAULTS=[
 {name:"Nuvio K-dramas Latino",url:"https://raw.githubusercontent.com/Kokuuuuuun/Nuvio-Kdramas-Providers-Latino/main/manifest.json"},
 {name:"Nuvio Repack Latam",url:"https://raw.githubusercontent.com/pirs02/Nuvio-Repack-Latam/main/manifest.json"}];
 let NUVIO_REPOS=LS.get("nuvioRepos",NUVIO_DEFAULTS.map(x=>({...x,providers:{}})));
+/* Migración de URLs guardadas en versiones anteriores */
+NUVIO_REPOS=NUVIO_REPOS.map(r=>r.url==="https://streams.ticolibre.com/plugins/nuvio-latam/manifest.json"
+ ? {...r,url:"https://raw.githubusercontent.com/ticolibre/NuvioLatam/main/manifest.json",name:"Nuvio Latam+"}
+ : r);
 function nuvioProviders(m){
  const p=Array.isArray(m?.providers)?m.providers:(Array.isArray(m?.scrapers)?m.scrapers:(Array.isArray(m?.plugins)?m.plugins:[]));
  return p.map((x,i)=>({id:String(x.id??x.name??i),name:String(x.name??x.id??"Proveedor "+(i+1)),filename:String(x.filename??x.file??""),language:Array.isArray(x.contentLanguage)?x.contentLanguage.join(", "):String(x.contentLanguage??x.language??""),types:Array.isArray(x.supportedTypes)?x.supportedTypes:(Array.isArray(x.types)?x.types:[])}));
 }
-async function loadNuvioRepos(){await Promise.all(NUVIO_REPOS.map(async r=>{try{const m=await getJSON(r.url);const p=nuvioProviders(m);if(!p.length)throw new Error("Manifiesto sin proveedores reconocibles");r.manifest=m;r.providers=r.providers||{};r.error=""}catch(e){r.manifest=null;r.error=String(e.message||e)}}))}
+async function loadNuvioRepos(){await Promise.all(NUVIO_REPOS.map(async r=>{try{const m=await getJSON(r.url);const p=nuvioProviders(m);if(!p.length){const keys=Object.keys(m||{}).join(", ")||"respuesta vacía";throw new Error("Esquema no reconocido (campos: "+keys+")")}r.manifest=m;r.providers=r.providers||{};r.error=""}catch(e){r.manifest=null;r.error=String(e.message||e)}}));saveNuvio()}
 function saveNuvio(){LS.set("nuvioRepos",NUVIO_REPOS.map(r=>({name:r.name,url:r.url,providers:r.providers||{}})))}
 
 /* ---------- estado guardado ---------- */
