@@ -110,6 +110,10 @@ export async function executeProvider({
     fetchBridge.dispose();
 
     evaluate(context, `
+      // Provider console is intentionally inert: third-party logs may contain tokens or URLs.
+      globalThis.console = Object.freeze({
+        log: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {}
+      });
       globalThis.fetch = async (url, options = {}) => {
         const raw = await __estelaHostFetch(String(url), JSON.stringify(options || {}));
         const payload = JSON.parse(raw);
