@@ -44,3 +44,7 @@ jobs:
       - name: Run local baseline benchmark
         working-directory: runtime
         run: npm run benchmark
+
+      - name: Build Cloudflare Worker without deploying
+        working-directory: runtime
+        run: npm run build:cloudflare
