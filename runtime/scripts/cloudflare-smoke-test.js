@@ -14,7 +14,9 @@ const child = spawn(process.execPath, [
   "--local",
   "--ip", "127.0.0.1",
   "--port", String(port),
-  "--config", "adapters/cloudflare/wrangler.toml"
+  "--config", "adapters/cloudflare/wrangler.toml",
+  "--var", `ESTELA_RUNTIME_TEST_TOKEN:${token}`,
+  "--var", "ESTELA_ALLOWED_ORIGIN:https://christiancabaa.github.io"
 ], {
   cwd: root,
   env: {
