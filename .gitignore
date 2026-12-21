@@ -1,0 +1,5 @@
+node_modules/
+runtime/node_modules/
+runtime/adapters/cloudflare/quickjs-release.wasm
+runtime/.dev.vars
+runtime/adapters/cloudflare/.dev.vars
