@@ -4,6 +4,44 @@ const MAX_REQUEST_BODY_BYTES = 16_384;
 const MAX_RESPONSE_BYTES = 1_000_000;
 const MAX_REDIRECTS = 3;
 
+
+async function readBoundedResponseText(response) {
+  const body = response.body;
+  if (!body || typeof body.getReader !== "function") {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) {
+      throw new Error("Fetch response is too large.");
+    }
+    return text;
+  }
+
+  const reader = body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        try { await reader.cancel(); } catch { /* response may already be closed */ }
+        throw new Error("Fetch response is too large.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch { /* stream may already be cancelled */ }
+  }
+
+  const joined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(joined);
+}
+
 function parseAllowedHosts(hosts) {
   if (!Array.isArray(hosts)) throw new Error("A server-side host allowlist is required.");
   return new Set(hosts.map((host) => String(host).toLowerCase()));
@@ -90,11 +128,11 @@ export async function performSafeFetch(urlValue, options, {
     }
 
     const declaredLength = Number(response.headers?.get?.("content-length") || 0);
-    if (declaredLength > MAX_RESPONSE_BYTES) throw new Error("Fetch response is too large.");
-    const body = await response.text();
-    if (new TextEncoder().encode(body).byteLength > MAX_RESPONSE_BYTES) {
+    if (declaredLength > MAX_RESPONSE_BYTES) {
+      try { await response.body?.cancel?.(); } catch { /* response may already be closed */ }
       throw new Error("Fetch response is too large.");
     }
+    const body = await readBoundedResponseText(response);
 
     return {
       ok: Boolean(response.ok),
