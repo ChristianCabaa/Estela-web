@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import { executeProvider } from "../src/quickjs-runner.js";
 import { performSafeFetch } from "../src/fetch-bridge.js";
 import { validateExecutionRequest, validateStreams } from "../src/contracts.js";
-import { performSafeFetch } from "../src/fetch-bridge.js";
 
 const fixture = await readFile(new URL("../fixtures/test-provider.js", import.meta.url), "utf8");
 const request = {
