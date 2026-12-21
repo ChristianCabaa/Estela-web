@@ -86,3 +86,26 @@ test("browser origins outside the configured Pages origin are rejected", async (
   });
   assert.equal(response.status, 403);
 });
+
+
+test("marks a retryable admission rejection as pre-execution", async () => {
+  const handler = api({
+    admissionCheck: async () => ({
+      allowed: false,
+      retryable: true,
+      status: 429,
+      code: "ENGINE_QUOTA_EXHAUSTED",
+      message: "Engine quota exhausted."
+    })
+  });
+  const response = await handler({
+    method: "POST",
+    path: "/v1/execute",
+    headers: { authorization: `Bearer ${token}` },
+    body: requestBody
+  });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers["x-estela-execution-started"], "false");
+  assert.equal(response.headers["x-estela-retryable"], "true");
+  assert.equal(JSON.parse(response.body).error.code, "ENGINE_QUOTA_EXHAUSTED");
+});
