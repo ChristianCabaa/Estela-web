@@ -148,12 +148,13 @@ export async function executeProvider({
     const invocationHandle = unwrap(context, context.evalCode(callCode));
     let rawOutput;
     try {
-      // Async provider functions can resolve without crossing the host bridge.
-      // Drain their initial QuickJS jobs explicitly; otherwise resolvePromise()
-      // can wait until the wall-clock timeout even for an already-returned array.
+      // Attach the host-side promise listeners before draining QuickJS jobs.
+      // resolvePromise() subscribes to the guest promise; QuickJS then needs
+      // executePendingJobs() to settle it, even when the provider did no fetch.
+      const hostPromise = context.resolvePromise(invocationHandle);
       runtime.executePendingJobs();
       const settled = await Promise.race([
-        context.resolvePromise(invocationHandle),
+        hostPromise,
         timeoutSignal
       ]);
       const outputHandle = unwrap(context, settled);
