@@ -12,17 +12,24 @@ This is the first portable runtime experiment for the Nuvio integration. It is i
 - Controlled fetch bridge with an exact server-side hostname allowlist, HTTPS-only destinations, safe methods/headers, redirect revalidation, and response-size limits.
 - Normalized HTTPS stream/subtitle output; sensitive headers such as cookies and authorization are not forwarded.
 - Harmless fixture provider and automated tests.
+- A server-controlled provider registry (fixture only).
+- A shared HTTP API with `GET /health` and authenticated `POST /v1/execute`.
+- Initial Node adapters for Google Cloud Run (container server) and AWS Lambda (API Gateway HTTP API v2 handler).
+- Cloudflare-specific adapter requirements documented separately; WASM bundling still needs a Worker-environment test.
 
 ## Run locally
 
-Requires Node.js 20 or later.
+Requires Node.js 22 or later.
 
 ```bash
 cd runtime
 npm install
 npm test
 npm run benchmark
+npm run start:cloud-run
 ```
+
+The local server listens on port 8080 by default. Set `ESTELA_ROUTER_TOKEN` before calling `POST /v1/execute`; the endpoint intentionally fails closed without this server-side token. Set `ESTELA_ALLOWED_ORIGIN` only when a browser origin is explicitly approved.
 
 The benchmark reports a **local Node.js baseline only**. It does not represent a Cloudflare Workers, Google Cloud Run, or AWS Lambda measurement.
 
@@ -37,11 +44,13 @@ The current allowlist checks exact hostnames and revalidates every redirect. Pro
 ## Deliberate limitations
 
 - This is a laboratory/reference host, not a deployed service.
-- There are no Cloudflare, Cloud Run, or Lambda deployment adapters yet.
+- Cloud Run and Lambda HTTP adapters exist, but neither has been deployed or tested in its provider environment.
+- Cloudflare WASM loading is documented but its Worker adapter has not been implemented or tested.
 - There is no production provider registry or repository-source integrity pipeline yet.
 - The fixture uses a mocked network response; no real provider host is contacted.
 - No Nuvio production scraper is executed.
 - No service is provisioned, and no billing is enabled.
+- The API has no distributed rate limiter yet. A production edge gateway must enforce quotas and abuse protection before exposing execution publicly. The static GitHub Pages client must never contain the router token.
 
 ## Next acceptance gates
 
