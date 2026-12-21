@@ -30,7 +30,8 @@ export function createRuntimeApi({
   authToken,
   allowedOrigin,
   fetchImpl = globalThis.fetch,
-  runner = executeProvider
+  runner = executeProvider,
+  admissionCheck = async () => ({ allowed: true })
 }) {
   if (!(registry instanceof Map)) throw new TypeError("registry must be a Map.");
 
@@ -98,6 +99,39 @@ export function createRuntimeApi({
       return json(404, { ok: false, requestId: input.requestId, error: { code: "PROVIDER_NOT_REGISTERED" } }, corsHeaders);
     }
 
+    let admission;
+    try {
+      admission = await admissionCheck({
+        requestId: input.requestId,
+        providerId: input.providerId
+      });
+    } catch {
+      admission = {
+        allowed: false,
+        retryable: true,
+        status: 503,
+        code: "ADMISSION_CHECK_UNAVAILABLE",
+        message: "Engine admission control is temporarily unavailable."
+      };
+    }
+
+    if (admission?.allowed === false) {
+      const status = [429, 503].includes(admission.status) ? admission.status : 503;
+      const headers = {
+        ...corsHeaders,
+        "x-estela-execution-started": "false"
+      };
+      if (admission.retryable === true) headers["x-estela-retryable"] = "true";
+      return json(status, {
+        ok: false,
+        requestId: input.requestId,
+        error: {
+          code: admission.code || "ENGINE_ADMISSION_REJECTED",
+          message: admission.message || "Engine rejected the request before execution."
+        }
+      }, headers);
+    }
+
     const result = await runner({
       source: provider.source,
       request: input,
@@ -106,8 +140,12 @@ export function createRuntimeApi({
       limits: provider.limits
     });
 
-    if (result.ok) return json(200, result, corsHeaders);
+    const executionHeaders = {
+      ...corsHeaders,
+      "x-estela-execution-started": "true"
+    };
+    if (result.ok) return json(200, result, executionHeaders);
     const status = result.error?.code === "EXECUTION_TIMEOUT" ? 504 : 502;
-    return json(status, result, corsHeaders);
+    return json(status, result, executionHeaders);
   };
 }
