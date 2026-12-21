@@ -12,25 +12,38 @@ Extend Estela without breaking its existing Stremio addon support. Estela should
 
 These are not interchangeable protocols. A Nuvio plugin repository URL must not be treated as a Stremio addon manifest.
 
-## First Nuvio repository to support
+## Initial Nuvio repositories — all three are in scope
 
-- Name: **Nuvio Repack Latam**
-- Manifest: `https://raw.githubusercontent.com/pirs02/Nuvio-Repack-Latam/main/manifest.json`
-- Upstream repository: `https://github.com/pirs02/Nuvio-Repack-Latam`
-- Manifest version inspected: `0.3.0`
-- Declares 82 providers, including Spanish-language providers for movies, series, anime and Asian dramas.
-- Provider metadata includes IDs, supported media types, source filenames, enabled state, language and author.
-- The repository README states that some adult-content providers are enabled by default. Estela's future provider manager should make provider-level enable/disable controls explicit and should default to a conservative selection rather than blindly enabling every provider.
+Estela is intended to support these three repositories together in the same Nuvio integration, not as separate manual tasks:
 
-This is a Nuvio plugin repository, **not** a Stremio addon. Do not add this URL to the current Stremio Addons list or attempt to call it using `/catalog`, `/meta`, or `/stream` HTTP routes.
+| Repository | Manifest URL | Purpose / notes |
+|---|---|---|
+| **Nuvio Latam+** | `https://streams.ticolibre.com/plugins/nuvio-latam/manifest.json` | Spanish-language provider collection previously selected for Estela. |
+| **Nuvio K-dramas Latino** | `https://raw.githubusercontent.com/Kokuuuuuun/Nuvio-Kdramas-Providers-Latino/main/manifest.json` | Specialized Latino/Spanish K-drama providers. |
+| **Nuvio Repack Latam** | `https://raw.githubusercontent.com/pirs02/Nuvio-Repack-Latam/main/manifest.json` | Version `0.3.0` inspected; declares 82 providers for Spanish-language movies, series, anime and Asian dramas. |
+
+The first two URLs are taken from the user's previously shared sources and must be checked for availability and current manifest shape during implementation. The Repack manifest was inspected directly. Its provider metadata includes IDs, supported media types, source filenames, enabled state, language and author.
+
+The Repack README states that some adult-content providers are enabled by default. Estela's provider manager must make provider-level enable/disable controls explicit and should default to a conservative selection rather than blindly enabling every provider.
+
+All three are Nuvio plugin repositories, **not** Stremio addons. Do not add their URLs to the current Stremio Addons list or attempt to call them using `/catalog`, `/meta`, or `/stream` HTTP routes.
+
+### Multiple-repository behavior
+
+- Let the user add, remove, refresh, and enable/disable each repository independently.
+- Show providers grouped by their repository of origin.
+- Persist repositories and provider settings separately from the existing `estela:addons` Stremio configuration.
+- Keep provider IDs scoped to their repository; do not assume IDs are globally unique.
+- When merging stream results, preserve provider and repository attribution and suppress only genuine duplicate stream entries. Do not collapse different providers solely because their display names or URLs look similar.
+- A failure in one repository or provider must not prevent the other repositories or Stremio addons from returning results.
 
 ## Proposed architecture
 
 - **Repository adapter:** fetch and validate a Nuvio plugin repository manifest; resolve provider script URLs relative to the manifest; preserve provider metadata (id, name, language, supported types, filename, settings).
 - **Provider manager:** allow repositories to be added/removed and individual providers to be enabled/disabled. Persist configuration separately from the existing `estela:addons` list.
 - **Execution adapter:** run provider code in an isolated QuickJS-compatible runtime, never with `eval` or unrestricted page context. Give each invocation a bounded lifetime, memory/network limits, and a narrow compatibility API.
-- **Stream normalizer:** convert returned provider streams to Estela's existing source model while preserving headers, subtitles, quality, size, provider name, and any required playback metadata.
-- **UI:** separate “Addons Stremio” and “Scrapers Nuvio” sections, plus source grouping in the existing source picker.
+- **Stream normalizer:** convert returned provider streams to Estela's existing source model while preserving headers, subtitles, quality, size, provider name, repository origin, and any required playback metadata.
+- **UI:** separate “Addons Stremio” and “Scrapers Nuvio” sections, with repository cards, per-provider switches, and source grouping in the existing source picker.
 
 ## Important constraints
 
@@ -43,18 +56,18 @@ This is a Nuvio plugin repository, **not** a Stremio addon. Do not add this URL 
 
 ## Implementation sequence
 
-1. Add Nuvio repository detection and manifest validation, without executing scripts.
-2. Add provider list management and persistence.
+1. Add Nuvio repository detection and validation for all three initial manifest URLs, without executing scripts.
+2. Add repository/provider list management, refresh, independent enable/disable, and persistence.
 3. Prototype the runtime against one user-selected, open-source provider and document compatibility gaps.
 4. Add execution only after sandbox and network boundaries are validated.
-5. Normalize and merge scraper results with Stremio streams.
-6. Test movies, episodic content, language labels, headers, subtitles, failure isolation, and iOS Safari behavior.
+5. Normalize and merge results from all three repositories with Stremio streams, retaining attribution.
+6. Test movies, episodic content, language labels, headers, subtitles, duplicate handling, failure isolation, and iOS Safari behavior.
 
 ## Acceptance criteria
 
 - Stremio addons continue to install and return streams as before.
-- Nuvio repository manifests are recognized as repositories, not rejected as invalid Stremio manifests.
-- Providers can be enabled individually.
-- One compatible test provider returns a normalized source without exposing the app's page context.
-- Failed providers do not prevent other providers or Stremio addons from returning results.
+- All three Nuvio manifests are recognized as repositories, not rejected as invalid Stremio manifests.
+- Repositories can be managed independently and their providers enabled individually.
+- One compatible test provider from the initial repository set returns a normalized source without exposing the app's page context.
+- Failed repositories/providers do not prevent other repositories or Stremio addons from returning results.
 - No untrusted provider source executes in the main browser context.
