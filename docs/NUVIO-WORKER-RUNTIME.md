@@ -142,3 +142,72 @@ Start with a deterministic mock provider and stubbed network responses. Do not u
 - Prefer free allowances only for controlled evaluation, with budget alerts and hard spending controls where supported.
 - A free allowance is not a promise of zero cost: verify billing requirements, eligibility, regional pricing, egress, logging, artifact storage, and overage behavior before any deployment.
 - No secondary engine enters production failover until it passes the complete acceptance suite and its costs are understood.
+
+
+## Implementation checkpoint — 21 December 2026
+
+The runtime lab is now implemented in `runtime/` on this feature branch. This checkpoint records the actual state; it is not a production deployment.
+
+### Implemented in the repository
+
+- Portable Node.js reference host around QuickJS/WASM, with one isolated QuickJS runtime per provider call.
+- Versioned request contract and the Nuvio-compatible asynchronous `getStreams(tmdbId, mediaType, season, episode)` entry point.
+- Memory, stack, source-size, execution-time, stream-count, and response-size ceilings.
+- Restricted guest environment, including a deliberately inert `console` so third-party provider logs cannot leak values into platform logs.
+- Mediated fetch bridge: exact server-side hostname allowlist, HTTPS-only destinations, restricted methods/headers, request/response-size bounds, and redirect revalidation.
+- Output normalization that removes sensitive headers and discards unsafe individual streams while preserving separate valid HTTPS streams.
+- Server-controlled fixture provider registry; client requests cannot submit provider JavaScript or choose network allowlists.
+- Shared authenticated HTTP API: `GET /health` and `POST /v1/execute`.
+- Initial Cloud Run Node HTTP adapter and AWS Lambda API Gateway HTTP API v2 handler.
+- Cloudflare Worker fixture adapter using its separately imported QuickJS release WASM module.
+- Ordered engine router with per-engine circuit breakers and a conservative failover rule.
+- GitHub Actions workflow for unit tests, local benchmark, Cloudflare dry-run build, local `workerd` smoke test, and Cloud Run local HTTP smoke test.
+
+### Failover semantics
+
+An engine may be skipped or replaced only when it explicitly reports a retryable infrastructure rejection **and** confirms that execution did not start. The shared API supports this using `x-estela-retryable: true` and `x-estela-execution-started: false` for pre-execution admission rejections.
+
+Provider-level errors (for example, no sources, malformed output, or a sandbox timeout) are terminal for that attempt and are not replayed on a different engine. Transport timeouts where the remote execution status is unknown are also terminal: repeating the call could duplicate downstream requests. The original `requestId` is preserved across engine attempts.
+
+Current circuit-breaker state is process-local and suitable only for the lab/single-router prototype. A production multi-instance deployment needs a shared/durable state mechanism or a single authoritative router; do not assume circuit state is globally synchronized yet.
+
+### Latest verified local CI result
+
+Workflow run: https://github.com/ChristianCabaa/Estela-web/actions/runs/50808357995
+
+- 22 automated tests passed, 0 failed.
+- QuickJS fixture benchmark succeeded in Node.js CI at 26.68 ms and returned one synthetic stream. This is a local CI baseline, not a measurement of any cloud provider.
+- Cloudflare Worker bundle dry-run succeeded (607.50 KiB upload size, 255.07 KiB gzip in that run); no deployment occurred.
+- Cloudflare `workerd` local smoke test returned HTTP 200 and one synthetic stream.
+- Cloud Run Node HTTP adapter local smoke test returned HTTP 200 and one synthetic stream.
+- AWS Lambda handler tests passed against API Gateway v2-shaped events and a mocked network response.
+- No real Nuvio provider source was executed and no external streaming service was contacted.
+
+### Provider compatibility review — Nuvio Latam+ / Max
+
+A static review of the current upstream `providers/max.js` source shows that it uses the expected async `getStreams` contract, CommonJS-style `module.exports`, `fetch`, Promises, a browser-like console, and JavaScript-only encoding/cryptographic helper routines. The inert console and controlled fetch bridge cover part of this observed compatibility surface.
+
+Before any live run, this provider needs additional review:
+- It attempts an anonymous device activation/session bootstrap against its portal API. The owner and authorization model for that API must be established before live execution; Estela must not bypass authentication, subscriptions, or access controls.
+- It consumes CDN hostnames returned dynamically by a portal response. Those hosts cannot be trusted automatically; they need independent allowlist approval.
+- It contains an HTTP fallback CDN path. The runtime now drops unsafe HTTP stream entries while preserving valid HTTPS entries, but the fallback must not be relaxed to HTTP.
+- Its TMDB calls and portal/CDN calls need a provider-specific, explicitly approved hostname policy and request budget.
+
+Until those points are approved, Max remains a static compatibility-review target only. Keep the lab fixture as the only registered provider.
+
+### Deployment and cost status
+
+- No Cloudflare Worker has been deployed.
+- No Cloud Run service has been deployed.
+- No Lambda function or API Gateway has been created.
+- No cloud account, billing plan, paid service, or VPS has been provisioned.
+- All cloud-platform checks above are local emulators/build validation only.
+
+### Next acceptance gates
+
+1. Finish the router/API tests after the most recent safety and output-normalization changes.
+2. Verify the Cloud Run container image build; verify Lambda packaging independently of a deployed AWS account.
+3. Add provider-source integrity/version pinning and a reviewed host registry.
+4. Test the router end-to-end with simulated pre-execution quota responses and all-engine unavailability.
+5. Only after authorization and host review, test a real provider with a mocked/stubbed network before a separately approved live test.
+6. Integrate a server-side router endpoint into Estela without ever embedding engine tokens in the GitHub Pages client.
