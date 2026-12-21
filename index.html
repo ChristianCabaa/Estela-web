@@ -184,6 +184,19 @@ function res(a,name,type,id){
 }
 const TL={movie:"Películas",series:"Series",anime:"Anime",channel:"Canales",tv:"TV"};
 
+/* ---------- repositorios Nuvio: lectura de manifiestos, sin ejecutar código remoto ---------- */
+const NUVIO_DEFAULTS=[
+{name:"Nuvio Latam+",url:"https://streams.ticolibre.com/plugins/nuvio-latam/manifest.json"},
+{name:"Nuvio K-dramas Latino",url:"https://raw.githubusercontent.com/Kokuuuuuun/Nuvio-Kdramas-Providers-Latino/main/manifest.json"},
+{name:"Nuvio Repack Latam",url:"https://raw.githubusercontent.com/pirs02/Nuvio-Repack-Latam/main/manifest.json"}];
+let NUVIO_REPOS=LS.get("nuvioRepos",NUVIO_DEFAULTS.map(x=>({...x,providers:{}})));
+function nuvioProviders(m){
+ const p=Array.isArray(m?.providers)?m.providers:(Array.isArray(m?.plugins)?m.plugins:[]);
+ return p.map((x,i)=>({id:String(x.id??x.name??i),name:String(x.name??x.id??"Proveedor "+(i+1)),filename:String(x.filename??x.file??""),language:String(x.contentLanguage??x.language??""),types:Array.isArray(x.supportedTypes)?x.supportedTypes:(Array.isArray(x.types)?x.types:[])}));
+}
+async function loadNuvioRepos(){await Promise.all(NUVIO_REPOS.map(async r=>{try{const m=await getJSON(r.url);const p=nuvioProviders(m);if(!p.length)throw new Error("Manifiesto sin proveedores reconocibles");r.manifest=m;r.providers=r.providers||{};r.error=""}catch(e){r.manifest=null;r.error=String(e.message||e)}}))}
+function saveNuvio(){LS.set("nuvioRepos",NUVIO_REPOS.map(r=>({name:r.name,url:r.url,providers:r.providers||{}})))}
+
 /* ---------- estado guardado ---------- */
 let LIB=LS.get("lib",[]);        // [{id,type,name,poster}]
 let CW=LS.get("cw",{});           // id -> {id,type,name,poster,bg,vid,label,t,d,at}
@@ -430,29 +443,18 @@ function viewLib(){
 
 /* ---------- ADDONS ---------- */
 async function viewAddons(){
-  tabs("addon");scrollTo(0,0);
-  $("#view").innerHTML=`<div class="pg"><h1>Addons</h1>
-  <div class="box"><b>Agregar addon</b><p class="note">Pega la URL del <i>manifest.json</i> de un addon compatible con Stremio (también funciona si empieza con stremio://).</p>
-  <input class="inp" id="au" type="url" placeholder="https://…/manifest.json" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="b pri" id="aa" style="width:100%;margin-top:10px">Instalar</button></div>
-  <div id="al"><div class="spin"></div></div>
-  <div class="box"><b>Datos guardados</b><p class="note">La biblioteca, “Continuar viendo” y tus addons se guardan solo en este navegador.</p><button class="b" id="clr" style="width:100%">Borrar “Continuar viendo”</button></div></div>`;
-  $("#aa").onclick=async()=>{
-    let u=$("#au").value.trim();if(!u)return;
-    u=u.replace(/^stremio:\/\//,"https://");if(!/manifest\.json/.test(u))u=u.replace(/\/$/,"")+"/manifest.json";
-    if(ADDONS.some(a=>baseOf(a.url)==baseOf(u))){toast("Ese addon ya está instalado");return}
-    $("#aa").textContent="Verificando…";
-    try{const m=await getJSON(u);if(!m.id||!m.resources)throw 0;ADDONS.push({url:u,m});LS.set("addons",ADDONS.map(a=>({url:a.url})));toast("Instalado: "+(m.name||"addon"));viewAddons()}
-    catch(e){toast("No se pudo leer ese manifest");$("#aa").textContent="Instalar"}
-  };
-  $("#clr").onclick=()=>{CW={};LS.set("cw",CW);toast("Listo")};
-  await loadManifests();
-  const al=$("#al");if(!al)return;
-  al.innerHTML=ADDONS.map((a,i)=>{const m=a.m||{};const rs=(m.resources||[]).map(r=>typeof r=="string"?r:r.name);
-    const tr={catalog:"Catálogos",meta:"Fichas",stream:"Fuentes",subtitles:"Subtítulos"};
-    return `<div class="box ad">${m.logo?`<img src="${esc(m.logo)}" alt="" onerror="this.remove()">`:`<div class="ic">${esc((m.name||"?")[0])}</div>`}
-    <div class="x"><b>${esc(m.name||baseOf(a.url))}</b><small>${a.err?"No responde":esc(rs.map(r=>tr[r]||r).join(" · "))}${m.version?" · v"+esc(m.version):""}</small></div>
-    ${i>0||ADDONS.length>1?`<button class="b sm" data-rm="${i}">Quitar</button>`:""}</div>`}).join("");
-  al.onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;ADDONS.splice(+b.dataset.rm,1);LS.set("addons",ADDONS.map(a=>({url:a.url})));cache.clear();viewAddons()};
+ tabs("addon");scrollTo(0,0);
+ $("#view").innerHTML=`<div class="pg"><h1>Fuentes</h1><div class="seg"><button class="cur" id="tabst">Stremio</button><button id="tabnu">Scrapers Nuvio</button></div>
+ <section id="stremioPanel"><div class="box"><b>Agregar addon Stremio</b><p class="note">Pega la URL del manifest.json de un addon compatible con Stremio.</p><input class="inp" id="au" type="url" placeholder="https://…/manifest.json" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="b pri" id="aa" style="width:100%;margin-top:10px">Instalar</button></div><div id="al"><div class="spin"></div></div></section>
+ <section id="nuvioPanel" style="display:none"><div class="box"><b>Repositorios Nuvio</b><p class="note">Se leen los manifiestos y se muestran sus proveedores. En esta fase todavía no se ejecutan los archivos JavaScript de los scrapers.</p><input class="inp" id="nu" type="url" placeholder="URL del manifest.json Nuvio" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="b pri" id="na" style="width:100%;margin-top:10px">Agregar repositorio</button></div><div id="nl"><div class="spin"></div></div></section>
+ <div class="box"><b>Datos guardados</b><p class="note">Biblioteca, progreso y configuración de fuentes guardados localmente.</p><button class="b" id="clr" style="width:100%">Borrar “Continuar viendo”</button></div></div>`;
+ const showN=()=>{$("#stremioPanel").style.display="none";$("#nuvioPanel").style.display="block";$("#tabst").classList.remove("cur");$("#tabnu").classList.add("cur")};
+ $("#tabst").onclick=()=>{ $("#stremioPanel").style.display="block";$("#nuvioPanel").style.display="none";$("#tabst").classList.add("cur");$("#tabnu").classList.remove("cur")};$("#tabnu").onclick=showN;
+ $("#aa").onclick=async()=>{let u=$("#au").value.trim();if(!u)return;u=u.replace(/^stremio:\/\//,"https://");if(!/manifest\.json/.test(u))u=u.replace(/\/$/,"")+"/manifest.json";if(ADDONS.some(a=>baseOf(a.url)==baseOf(u))){toast("Ese addon ya está instalado");return}$("#aa").textContent="Verificando…";try{const m=await getJSON(u);if(!m.id||!m.resources)throw 0;ADDONS.push({url:u,m});LS.set("addons",ADDONS.map(a=>({url:a.url})));toast("Instalado: "+(m.name||"addon"));viewAddons()}catch(e){toast("No se pudo leer ese manifest");$("#aa").textContent="Instalar"}};
+ $("#na").onclick=async()=>{let u=$("#nu").value.trim();if(!u)return;if(!/manifest\.json(?:[?#].*)?$/i.test(u))u=u.replace(/\/$/,"")+"/manifest.json";if(NUVIO_REPOS.some(r=>r.url===u)){toast("Ese repositorio ya está agregado");return}$("#na").textContent="Validando…";try{const m=await getJSON(u);if(!nuvioProviders(m).length)throw 0;NUVIO_REPOS.push({name:m.name||m.id||u.split("/").slice(-2,-1)[0],url:u,manifest:m,providers:{}});saveNuvio();toast("Repositorio agregado");viewAddons();showN()}catch(e){toast("No se reconoció el manifiesto Nuvio");$("#na").textContent="Agregar repositorio"}};
+ $("#clr").onclick=()=>{CW={};LS.set("cw",CW);toast("Listo")};
+ await loadManifests();const al=$("#al");if(al){al.innerHTML=ADDONS.map((a,i)=>{const m=a.m||{},rs=(m.resources||[]).map(r=>typeof r==="string"?r:r.name),tr={catalog:"Catálogos",meta:"Fichas",stream:"Fuentes",subtitles:"Subtítulos"};return `<div class="box ad">${m.logo?`<img src="${esc(m.logo)}" alt="" onerror="this.remove()">`:`<div class="ic">${esc((m.name||"?")[0])}</div>`}<div class="x"><b>${esc(m.name||baseOf(a.url))}</b><small>${a.err?"No responde":esc(rs.map(r=>tr[r]||r).join(" · "))}${m.version?" · v"+esc(m.version):""}</small></div>${i>0||ADDONS.length>1?`<button class="b sm" data-rm="${i}">Quitar</button>`:""}</div>`}).join("");al.onclick=e=>{const b=e.target.closest("[data-rm]");if(!b)return;ADDONS.splice(+b.dataset.rm,1);LS.set("addons",ADDONS.map(a=>({url:a.url})));cache.clear();viewAddons()}};
+ await loadNuvioRepos();const nl=$("#nl");if(nl){nl.innerHTML=NUVIO_REPOS.map((r,i)=>{const ps=nuvioProviders(r.manifest||{});const providers=ps.map(p=>{const on=!!r.providers?.[p.id],meta=[p.language,p.types.join(", ")].filter(Boolean).join(" · ");return `<div class="st" style="display:flex;align-items:center;gap:10px"><input type="checkbox" data-np="${i}" data-pid="${esc(p.id)}" ${on?"checked":""} style="width:20px;height:20px;flex:none"><span><b>${esc(p.name)}</b><small class="mute" style="display:block">${esc(meta||p.filename||"Proveedor Nuvio")}</small></span></div>`}).join("");return `<div class="box"><div class="ad"><div class="ic">N</div><div class="x"><b>${esc(r.name||r.manifest?.name||r.url)}</b><small>${r.error?"No se pudo leer: "+esc(r.error):ps.length+" proveedores detectados · "+esc(r.manifest?.version||"")}</small></div><button class="b sm" data-nrefresh="${i}">↻</button><button class="b sm" data-nremove="${i}">Quitar</button></div>${r.error?"":`<div style="margin-top:12px">${providers}</div>`}</div>`}).join("")||'<p class="note">No hay repositorios Nuvio configurados.</p>';nl.onclick=async e=>{const rm=e.target.closest("[data-nremove]"),rf=e.target.closest("[data-nrefresh]"),cb=e.target.closest("input[data-np]");if(rm){NUVIO_REPOS.splice(+rm.dataset.nremove,1);saveNuvio();viewAddons();showN();return}if(rf){const i=+rf.dataset.nrefresh;try{const m=await getJSON(NUVIO_REPOS[i].url);if(!nuvioProviders(m).length)throw 0;NUVIO_REPOS[i].manifest=m;NUVIO_REPOS[i].error="";toast("Repositorio actualizado")}catch(e){toast("No se pudo actualizar el repositorio")}viewAddons();showN();return}if(cb){const i=+cb.dataset.np,id=cb.dataset.pid;NUVIO_REPOS[i].providers=NUVIO_REPOS[i].providers||{};NUVIO_REPOS[i].providers[id]=cb.checked;saveNuvio()}}}
 }
 
 /* ---------- router ---------- */
