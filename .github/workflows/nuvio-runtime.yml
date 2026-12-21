@@ -56,3 +56,11 @@ jobs:
       - name: Test Cloud Run Node adapter locally
         working-directory: runtime
         run: npm run test:cloud-run
+
+      - name: Build Cloud Run container image
+        working-directory: runtime
+        run: docker build --pull=false -f adapters/cloud-run/Dockerfile -t estela-nuvio-runtime:ci .
+
+      - name: Package AWS Lambda ZIP without deploying
+        working-directory: runtime
+        run: npm run package:lambda
