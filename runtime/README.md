@@ -15,7 +15,7 @@ This is the first portable runtime experiment for the Nuvio integration. It is i
 - A server-controlled provider registry (fixture only).
 - A shared HTTP API with `GET /health` and authenticated `POST /v1/execute`.
 - Local smoke scripts for Cloud Run and AWS Lambda adapters; no cloud account is used.
-- Cloud Run Docker image build and AWS Lambda ZIP packaging scripts for deployment-artifact validation only.
+- Cloud Run Docker image build and AWS Lambda ZIP packaging scripts for deployment-artifact validation only. The Lambda package includes both the QuickJS host library and its pinned release WASM package; GitHub Actions uploads the ZIP as a short-lived workflow artifact.
 - Initial Node adapters for Google Cloud Run (container server) and AWS Lambda (API Gateway HTTP API v2 handler).
 - Cloudflare fixture-only Worker adapter with separately imported QuickJS release WASM, Wrangler dry-run build, and a local `workerd` smoke test.
 - The Cloudflare adapter is test-only: `GET /health` and authenticated `POST /v1/test-execute`; its network response is mocked and it runs only the fixture provider.
