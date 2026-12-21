@@ -1,5 +1,9 @@
 name: Nuvio Runtime Lab
 
+concurrency:
+  group: nuvio-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
