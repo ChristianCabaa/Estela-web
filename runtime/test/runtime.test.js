@@ -137,3 +137,19 @@ test("drops an unsafe HTTP stream while preserving valid HTTPS sources", () => {
   assert.equal(streams.length, 1);
   assert.equal(streams[0].quality, "1080p");
 });
+
+
+test("enforces the wall-clock deadline for providers that never settle", async () => {
+  const source = `
+    module.exports = { getStreams() { return new Promise(() => {}); } };
+  `;
+  const started = Date.now();
+  const result = await executeProvider({
+    source,
+    request,
+    limits: { timeoutMs: 75 }
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "EXECUTION_TIMEOUT");
+  assert.ok(Date.now() - started < 1_000, "provider timeout should not leave the request hanging");
+});
