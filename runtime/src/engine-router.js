@@ -156,7 +156,8 @@ export function createHttpEngine({
   url,
   token,
   fetchImpl = globalThis.fetch,
-  timeoutMs = 8_000
+  timeoutMs = 8_000,
+  maxResponseBytes = 256_000
 }) {
   if (!id || typeof id !== "string") throw new TypeError("Engine id is required.");
   if (!url || typeof url !== "string" || !token) {
@@ -172,6 +173,7 @@ export function createHttpEngine({
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), timeoutMs);
       let response;
+      let text;
       try {
         response = await fetchImpl(endpoint.toString(), {
           method: "POST",
@@ -182,9 +184,27 @@ export function createHttpEngine({
           body: JSON.stringify(request),
           signal: controller.signal
         });
+
+        const declaredLength = Number(response.headers.get("content-length") || 0);
+        if (declaredLength > maxResponseBytes) {
+          throw new EngineUnavailableError("Engine response exceeded the response size limit.", {
+            code: "ENGINE_RESPONSE_TOO_LARGE",
+            retryable: false,
+            executionStarted: "unknown"
+          });
+        }
+        text = await response.text();
+        if (new TextEncoder().encode(text).byteLength > maxResponseBytes) {
+          throw new EngineUnavailableError("Engine response exceeded the response size limit.", {
+            code: "ENGINE_RESPONSE_TOO_LARGE",
+            retryable: false,
+            executionStarted: "unknown"
+          });
+        }
       } catch (error) {
-        throw new EngineUnavailableError("Engine transport outcome is unknown.", {
-          code: "ENGINE_TRANSPORT_UNKNOWN",
+        if (error instanceof EngineUnavailableError) throw error;
+        throw new EngineUnavailableError("Engine transport outcome is unknown; automatic replay was suppressed.", {
+          code: controller.signal.aborted ? "ENGINE_TRANSPORT_TIMEOUT" : "ENGINE_TRANSPORT_UNKNOWN",
           retryable: false,
           executionStarted: "unknown"
         });
@@ -193,7 +213,6 @@ export function createHttpEngine({
       }
 
       let payload;
-      const text = await response.text();
       try { payload = JSON.parse(text); } catch { payload = null; }
 
       const explicitlyNotStarted =
