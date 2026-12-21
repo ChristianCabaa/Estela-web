@@ -15,8 +15,10 @@ This is the first portable runtime experiment for the Nuvio integration. It is i
 - A server-controlled provider registry (fixture only).
 - A shared HTTP API with `GET /health` and authenticated `POST /v1/execute`.
 - Initial Node adapters for Google Cloud Run (container server) and AWS Lambda (API Gateway HTTP API v2 handler).
-- Cloudflare fixture-only Worker adapter with separately imported QuickJS release WASM and a dry-run build command.
+- Cloudflare fixture-only Worker adapter with separately imported QuickJS release WASM, Wrangler dry-run build, and a local `workerd` smoke test.
 - The Cloudflare adapter is test-only: `GET /health` and authenticated `POST /v1/test-execute`; its network response is mocked and it runs only the fixture provider.
+- A conservative multi-engine router with circuit breakers and explicit pre-execution retry signalling; unknown outcomes and provider errors are not replayed.
+- An HTTPS server-to-server engine client; it must only run in trusted server environments and keeps tokens out of the browser.
 
 ## Run locally
 
@@ -29,6 +31,7 @@ npm test
 npm run benchmark
 npm run start:cloud-run
 npm run build:cloudflare
+npm run test:cloudflare
 ```
 
 The local server listens on port 8080 by default. Set `ESTELA_ROUTER_TOKEN` before calling `POST /v1/execute`; the endpoint intentionally fails closed without this server-side token. Set `ESTELA_ALLOWED_ORIGIN` only when a browser origin is explicitly approved.
@@ -60,6 +63,7 @@ The current allowlist checks exact hostnames and revalidates every redirect. Pro
 1. Run tests and benchmark in CI.
 2. Build the Cloudflare Worker with Wrangler dry-run; then exercise the fixture using the local Workers runtime.
 3. Verify the Cloud Run container and Lambda handler locally against the same test suite.
-4. Add Cloudflare-specific WASM runtime tests in the Workers test environment.
+4. Exercise the router with simulated quota/rate-limit signals and verify that unknown outcomes are never replayed.
+5. Add provider-specific compatibility tests once the runtime adapters meet the platform acceptance gates.
 5. Run identical compatibility and security suites on all three platforms.
 6. Only after passing these gates, test one real provider against its explicitly reviewed host list.
