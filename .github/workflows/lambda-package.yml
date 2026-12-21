@@ -1,0 +1,47 @@
+name: AWS Lambda deployment package
+
+on:
+  push:
+    branches:
+      - feature/nuvio-worker-runtime
+    paths:
+      - "runtime/**"
+      - ".github/workflows/lambda-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: runtime/package.json
+
+      - name: Install runtime dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run runtime tests
+        run: npm test
+
+      - name: Build Lambda ZIP
+        run: npm run package:lambda
+
+      - name: Upload Lambda ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: estela-nuvio-lambda
+          path: runtime/dist/estela-nuvio-lambda.zip
+          if-no-files-found: error
+          retention-days: 7
