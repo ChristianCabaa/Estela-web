@@ -48,3 +48,7 @@ jobs:
       - name: Build Cloudflare Worker without deploying
         working-directory: runtime
         run: npm run build:cloudflare
+
+      - name: Test Cloudflare Worker in local workerd runtime
+        working-directory: runtime
+        run: npm run test:cloudflare
