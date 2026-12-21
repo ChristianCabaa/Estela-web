@@ -116,3 +116,27 @@ test("blocks redirects outside the configured allowlist", async () => {
     /Fetch destination is not allowed/
   );
 });
+
+
+test("provides an inert console for providers that call console.log", async () => {
+  const source = `
+    console.log("provider diagnostic may contain sensitive values");
+    module.exports = {
+      async getStreams() {
+        return [{ url: "https://cdn.estela.example/console-fixture.mp4", quality: "720p" }];
+      }
+    };
+  `;
+  const result = await executeProvider({ source, request });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.streams.length, 1);
+});
+
+test("drops an unsafe HTTP stream while preserving valid HTTPS sources", () => {
+  const streams = validateStreams([
+    { url: "http://legacy-cdn.example/video.mp4", quality: "480p" },
+    { url: "https://cdn.estela.example/video.mp4", quality: "1080p" }
+  ]);
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].quality, "1080p");
+});
