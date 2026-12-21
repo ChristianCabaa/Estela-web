@@ -1,6 +1,6 @@
 # Estela — Nuvio Scraper Engine
 
-Status: design / implementation plan  
+Status: Phase 1 implemented — repository manifest manager; scraper execution not implemented  
 Branch: `feature/nuvio-scraper-engine`
 
 ## Goal
@@ -36,6 +36,14 @@ All three are Nuvio plugin repositories, **not** Stremio addons. Do not add thei
 - Keep provider IDs scoped to their repository; do not assume IDs are globally unique.
 - When merging stream results, preserve provider and repository attribution and suppress only genuine duplicate stream entries. Do not collapse different providers solely because their display names or URLs look similar.
 - A failure in one repository or provider must not prevent the other repositories or Stremio addons from returning results.
+
+## Current implementation status
+
+- The Estela UI now has separate Stremio and Nuvio sections.
+- The three selected Nuvio repositories are preconfigured and their manifests are fetched independently.
+- Users can add, refresh, and remove repositories; provider selections are stored locally and default to off.
+- Provider metadata is displayed when the manifest exposes a supported `providers` or `plugins` array.
+- **No provider JavaScript is downloaded for execution or executed. Nuvio streams are not yet integrated into playback.** This is deliberate until a real isolated runtime and network boundary are available.
 
 ## Proposed architecture
 
