@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { executeProvider } from "../src/quickjs-runner.js";
+import { performSafeFetch } from "../src/fetch-bridge.js";
 import { validateExecutionRequest, validateStreams } from "../src/contracts.js";
 import { performSafeFetch } from "../src/fetch-bridge.js";
 
@@ -152,4 +153,19 @@ test("enforces the wall-clock deadline for providers that never settle", async (
   assert.equal(result.ok, false);
   assert.equal(result.error.code, "EXECUTION_TIMEOUT");
   assert.ok(Date.now() - started < 1_000, "provider timeout should not leave the request hanging");
+});
+
+
+test("cancels oversized network responses while streaming", async () => {
+  const oversizedFetch = async () => new Response("x".repeat(1_000_001), {
+    status: 200,
+    headers: { "content-type": "text/plain" }
+  });
+  await assert.rejects(
+    performSafeFetch("https://api.estela.example/large", {}, {
+      allowedHosts: ["api.estela.example"],
+      fetchImpl: oversizedFetch
+    }),
+    /Fetch response is too large/
+  );
 });
