@@ -117,3 +117,55 @@ test("HTTP adapter requires explicit pre-execution retry headers", async () => {
     error.executionStarted === false
   ));
 });
+
+
+test("routes an explicitly pre-execution HTTP quota rejection to the next engine", async () => {
+  const primary = createHttpEngine({
+    id: "cloudflare",
+    url: "https://cloudflare-runtime.example/v1/execute",
+    token: "server-only-token",
+    fetchImpl: async () => new Response(JSON.stringify({
+      ok: false,
+      error: { code: "QUOTA_EXHAUSTED", message: "Quota exhausted before execution." }
+    }), {
+      status: 429,
+      headers: {
+        "x-estela-retryable": "true",
+        "x-estela-execution-started": "false"
+      }
+    })
+  });
+  const router = new EngineRouter([
+    primary,
+    { id: "cloud-run", execute: async () => success("cloud-run") }
+  ]);
+  const result = await router.execute(request);
+  assert.equal(result.ok, true);
+  assert.equal(result.engine, "cloud-run");
+  assert.equal(result.attempts[0].code, "QUOTA_EXHAUSTED");
+});
+
+test("returns a clear unavailable result when every engine rejects before execution", async () => {
+  const reject = (id) => ({
+    id,
+    execute: async () => {
+      throw new EngineUnavailableError("Capacity exhausted.", {
+        code: "CAPACITY_EXHAUSTED",
+        retryable: true,
+        executionStarted: false,
+        status: 503
+      });
+    }
+  });
+  const router = new EngineRouter([reject("cloudflare"), reject("cloud-run")], {
+    failureThreshold: 1,
+    cooldownMs: 30_000
+  });
+  const result = await router.execute(request);
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, "NO_ENGINE_AVAILABLE");
+  assert.equal(router.getStatus().every((engine) => engine.circuit === "open"), true);
+
+  const next = await router.execute(request);
+  assert.equal(next.error.code, "ALL_ENGINES_CIRCUIT_OPEN");
+});
