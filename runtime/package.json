@@ -9,9 +9,16 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "benchmark": "node ./scripts/benchmark.js",
-    "start:cloud-run": "node ./adapters/cloud-run/server.js"
+    "start:cloud-run": "node ./adapters/cloud-run/server.js",
+    "prepare:cloudflare-wasm": "node ./adapters/cloudflare/copy-wasm.mjs",
+    "build:cloudflare": "npm run prepare:cloudflare-wasm && wrangler deploy --dry-run --config adapters/cloudflare/wrangler.toml",
+    "dev:cloudflare": "npm run prepare:cloudflare-wasm && wrangler dev --config adapters/cloudflare/wrangler.toml"
   },
   "dependencies": {
-    "quickjs-emscripten": "0.32.0"
+    "quickjs-emscripten": "0.32.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
   }
 }
