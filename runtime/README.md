@@ -14,6 +14,7 @@ This is the first portable runtime experiment for the Nuvio integration. It is i
 - Harmless fixture provider and automated tests.
 - A server-controlled provider registry (fixture only).
 - A shared HTTP API with `GET /health` and authenticated `POST /v1/execute`.
+- Local smoke scripts for Cloud Run and AWS Lambda adapters; no cloud account is used.
 - Initial Node adapters for Google Cloud Run (container server) and AWS Lambda (API Gateway HTTP API v2 handler).
 - Cloudflare fixture-only Worker adapter with separately imported QuickJS release WASM, Wrangler dry-run build, and a local `workerd` smoke test.
 - The Cloudflare adapter is test-only: `GET /health` and authenticated `POST /v1/test-execute`; its network response is mocked and it runs only the fixture provider.
@@ -32,6 +33,7 @@ npm run benchmark
 npm run start:cloud-run
 npm run build:cloudflare
 npm run test:cloudflare
+npm run test:cloud-run
 ```
 
 The local server listens on port 8080 by default. Set `ESTELA_ROUTER_TOKEN` before calling `POST /v1/execute`; the endpoint intentionally fails closed without this server-side token. Set `ESTELA_ALLOWED_ORIGIN` only when a browser origin is explicitly approved.
