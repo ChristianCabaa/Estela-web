@@ -61,7 +61,13 @@ export async function executeProvider({
   const runtime = QuickJS.newRuntime();
   const deadline = Date.now() + config.timeoutMs;
   const abortController = new AbortController();
-  const timeout = setTimeout(() => abortController.abort(), config.timeoutMs);
+  let rejectTimeout;
+  const timeoutSignal = new Promise((_, reject) => { rejectTimeout = reject; });
+  const timeout = setTimeout(() => {
+    abortController.abort();
+    rejectTimeout(new Error("Provider execution timeout."));
+  }, config.timeoutMs);
+  let closed = false;
 
   runtime.setMemoryLimit(config.memoryBytes);
   runtime.setMaxStackSize(config.stackBytes);
@@ -142,7 +148,10 @@ export async function executeProvider({
     const invocationHandle = unwrap(context, context.evalCode(callCode));
     let rawOutput;
     try {
-      const settled = await context.resolvePromise(invocationHandle);
+      const settled = await Promise.race([
+        context.resolvePromise(invocationHandle),
+        timeoutSignal
+      ]);
       const outputHandle = unwrap(context, settled);
       rawOutput = context.dump(outputHandle);
       outputHandle.dispose();
@@ -171,6 +180,7 @@ export async function executeProvider({
       }
     };
   } finally {
+    closed = true;
     clearTimeout(timeout);
     abortController.abort();
     try { context.dispose(); } finally { runtime.dispose(); }
